@@ -1,4 +1,5 @@
 import { parseGitHubRepositoryLocation } from '@/src/githubPage';
+import { collectPreferredLanguages } from '@/src/languages';
 import { waitForElement } from '@/src/domWait';
 import { fetchRenderedReadmeHtml } from '@/src/renderedReadme';
 import {
@@ -31,9 +32,11 @@ export default defineContentScript({
       const replacement = selectReadmeReplacement({
         files,
         currentReadmeName: findCurrentReadmeName(),
-        browserLanguages: navigator.languages.length > 0
-          ? navigator.languages
-          : [navigator.language],
+        browserLanguages: collectPreferredLanguages({
+          extensionUiLanguage: browser.i18n.getUILanguage(),
+          navigatorLanguages: navigator.languages,
+          navigatorLanguage: navigator.language,
+        }),
       });
 
       if (!replacement) return;
