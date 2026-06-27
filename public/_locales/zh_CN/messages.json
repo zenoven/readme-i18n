@@ -1,0 +1,8 @@
+{
+  "extensionName": {
+    "message": "README i18n"
+  },
+  "extensionDescription": {
+    "message": "在 GitHub 仓库页面自动显示最适合浏览器语言的 README。"
+  }
+}

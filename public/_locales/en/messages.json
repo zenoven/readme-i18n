@@ -1,0 +1,8 @@
+{
+  "extensionName": {
+    "message": "README i18n"
+  },
+  "extensionDescription": {
+    "message": "Show the best localized README on GitHub repository pages."
+  }
+}
