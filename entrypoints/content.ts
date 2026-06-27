@@ -1,4 +1,6 @@
-import { parseGitHubRepositoryLocation, extractRenderedReadme } from '@/src/githubPage';
+import { parseGitHubRepositoryLocation } from '@/src/githubPage';
+import { waitForElement } from '@/src/domWait';
+import { fetchRenderedReadmeHtml } from '@/src/renderedReadme';
 import {
   type RepositoryFile,
   selectReadmeReplacement,
@@ -8,6 +10,7 @@ interface GitHubContentItem {
   type: string;
   name: string;
   path: string;
+  url: string;
   html_url: string;
 }
 
@@ -18,7 +21,9 @@ export default defineContentScript({
     const repository = parseGitHubRepositoryLocation(window.location.href);
     if (!repository) return;
 
-    const currentArticle = document.querySelector<HTMLElement>('article.markdown-body');
+    const currentArticle = await waitForElement<HTMLElement>('article.markdown-body', {
+      timeoutMs: 15000,
+    });
     if (!currentArticle || currentArticle.dataset.readmeI18nApplied === 'true') return;
 
     try {
@@ -33,7 +38,7 @@ export default defineContentScript({
 
       if (!replacement) return;
 
-      const renderedReadme = await fetchRenderedReadme(replacement.htmlUrl);
+      const renderedReadme = await fetchRenderedReadmeHtml(replacement);
       if (!renderedReadme) return;
 
       currentArticle.innerHTML = renderedReadme;
@@ -73,17 +78,11 @@ async function fetchRepositoryRootFiles(repository: {
       {
         name: item.name,
         path: item.path,
+        apiUrl: item.url,
         htmlUrl: item.html_url,
       },
     ];
   });
-}
-
-async function fetchRenderedReadme(htmlUrl: string): Promise<string | null> {
-  const response = await fetch(htmlUrl);
-  if (!response.ok) return null;
-
-  return extractRenderedReadme(await response.text());
 }
 
 function findCurrentReadmeName(): string | null {

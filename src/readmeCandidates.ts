@@ -2,6 +2,7 @@ export interface RepositoryFile {
   name: string;
   path: string;
   htmlUrl: string;
+  apiUrl?: string;
 }
 
 export interface ReadmeCandidate extends RepositoryFile {
