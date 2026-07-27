@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">README i18n logo</title>
+  <desc id="desc">A README document switching between the languages A and 文.</desc>
+
+  <!-- Document silhouette -->
+  <path
+    d="M196 92h434l198 198v596c0 42-34 76-76 76H196c-42 0-76-34-76-76V168c0-42 34-76 76-76Z"
+    fill="#FFFFFF"
+    stroke="#172033"
+    stroke-width="40"
+    stroke-linejoin="round"
+  />
+
+  <!-- Folded corner -->
+  <path
+    d="M630 112v154c0 24 20 44 44 44h134"
+    fill="#FFFFFF"
+    stroke="#172033"
+    stroke-width="40"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path d="m650 118 152 152H674c-13 0-24-11-24-24V118Z" fill="#E7F8FC" />
+
+  <!-- README title band -->
+  <rect x="178" y="348" width="592" height="168" rx="28" fill="#4338CA" />
+  <text
+    x="474"
+    y="458"
+    fill="#FFFFFF"
+    font-family="Arial Black, Arial, sans-serif"
+    font-size="78"
+    font-weight="900"
+    letter-spacing="3"
+    text-anchor="middle"
+  ># README</text>
+
+  <!-- Language pair -->
+  <text
+    x="282"
+    y="754"
+    fill="#0891B2"
+    font-family="Arial Black, Arial, sans-serif"
+    font-size="188"
+    font-weight="900"
+    text-anchor="middle"
+  >A</text>
+  <text
+    x="680"
+    y="754"
+    fill="#0891B2"
+    font-family="PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, sans-serif"
+    font-size="184"
+    font-weight="800"
+    text-anchor="middle"
+  >文</text>
+
+  <!-- Bidirectional language switch -->
+  <path
+    d="M390 636h154"
+    fill="none"
+    stroke="#4338CA"
+    stroke-width="30"
+    stroke-linecap="round"
+  />
+  <path d="m520 598 54 38-54 38Z" fill="#4338CA" />
+  <path
+    d="M560 716H406"
+    fill="none"
+    stroke="#0891B2"
+    stroke-width="30"
+    stroke-linecap="round"
+  />
+  <path d="m430 678-54 38 54 38Z" fill="#0891B2" />
+</svg>

@@ -1,14 +1,137 @@
-# README i18n
+<p align="center">
+  <img src="./public/icon/128.png" width="96" height="96" alt="README i18n logo" />
+</p>
 
-README i18n is a Chrome extension that improves GitHub repository pages. When a repository has multiple localized README files, the extension chooses the closest match for the browser language and replaces the currently rendered README with that version.
+<h1 align="center">README i18n</h1>
 
-## Stack
+<p align="center">
+  A Chrome extension that automatically opens the README matching your browser language on GitHub.
+</p>
 
-- WXT
-- React
-- TypeScript
-- Vitest
+<p align="center">
+  Zero clicks. No repository changes. Just the right README.
+</p>
+
+## See it in action
+
+When a repository provides a localized README, README i18n replaces the
+rendered default README with the closest language match.
+
+![Side-by-side comparison showing README i18n automatically changing the Ant Design README from English to Chinese for a zh-CN browser](./docs/assets/readme-i18n-comparison.png)
+
+<sub>
+  Before: <code>README.md</code> in English. After:
+  <code>README-zh_CN.md</code> selected automatically for
+  <code>zh-CN</code>. Live capture from
+  <a href="https://github.com/ant-design/ant-design">ant-design/ant-design</a>
+  using the production extension build.
+</sub>
+
+## Why README i18n?
+
+Many open-source projects keep translations next to their default README:
+
+```text
+README.md
+README.zh-CN.md
+README.ja.md
+README_ko-KR.md
+```
+
+Readers normally have to notice a language link and switch files manually.
+README i18n detects those translations, compares them with the browser's
+preferred languages, and displays the best match directly on the repository
+page.
+
+The extension changes only the rendered page in your browser. It does not
+modify the repository, commit files, or change the URL you are visiting.
+
+## Highlights
+
+- **Automatic language matching** — exact locale matches are preferred, with
+  base-language fallback such as `zh-CN` → `zh`.
+- **Flexible README naming** — recognizes locale suffixes separated by `.`,
+  `_`, or `-`, including `README.zh-CN.md`, `README_zh_CN.md`, and
+  `README-ja.md`.
+- **Multiple README formats** — supports `.md`, `.markdown`, `.mdx`, `.rst`,
+  `.txt`, `.adoc`, and `.asciidoc`.
+- **Repository-aware rendering** — prefers GitHub's rendered Blob page and
+  falls back to the rendered Contents API when necessary.
+- **Working links and media** — normalizes relative links, images, `srcset`,
+  video sources, and posters after replacement.
+- **Branch-safe routing** — supports repository roots and branch roots,
+  including branch names containing `/`.
+- **SPA-aware behavior** — reacts to GitHub client-side navigation and cancels
+  stale requests before they can update the wrong page.
+- **Quiet failure mode** — if GitHub markup, networking, or API access is
+  unavailable, the original page is left untouched.
+
+## How it works
+
+1. The content script runs on GitHub repository pages.
+2. It combines the extension UI language with `navigator.languages`.
+3. It reads the repository root and discovers localized README candidates.
+4. Candidates are ranked by exact locale and base-language matches.
+5. The best README is fetched as GitHub-rendered HTML.
+6. Repository-relative links and media URLs are normalized before the current
+   README is replaced.
+
+For example, a browser preference list of `zh-CN`, `zh`, `en-US` ranks
+`README.zh-CN.md` above `README.zh.md`, while an unrelated
+`README.ja.md` is ignored.
+
+## Supported pages
+
+| GitHub route | Behavior |
+| --- | --- |
+| `/owner/repository` | Supported |
+| `/owner/repository/tree/branch` | Supported |
+| Branch names containing `/` | Supported |
+| `/tree/branch/subdirectory` | Left unchanged |
+| Issues, pull requests, blobs, actions, and other repository views | Left unchanged |
+
+Localized README files are discovered from the repository root. If the page is
+already showing the best matching README, no replacement is performed.
+
+## Install locally
+
+Requirements:
+
+- Node.js
 - pnpm
+- Google Chrome
+
+Install dependencies and build the production extension:
+
+```bash
+pnpm install
+pnpm build
+```
+
+Then open `chrome://extensions`:
+
+1. Enable **Developer mode**.
+2. Select **Load unpacked**.
+3. Choose `.output/chrome-mv3`.
+4. Open a GitHub repository that contains a README matching your browser
+   language.
+
+The extension works automatically; there is no language picker or repository
+configuration.
+
+## Permissions and privacy
+
+README i18n requests no general Chrome extension permissions. Its host access
+is limited to:
+
+```text
+https://github.com/*
+https://api.github.com/*
+```
+
+The extension has no analytics service and no external backend. It reads the
+current GitHub page, requests repository content from GitHub, and updates the
+README element locally in the browser.
 
 ## Development
 
@@ -18,37 +141,36 @@ Install dependencies:
 pnpm install
 ```
 
-Run tests:
-
-```bash
-pnpm test:unit
-```
-
-Type-check:
-
-```bash
-pnpm compile
-```
-
-Build the Chrome extension:
-
-```bash
-pnpm build
-```
-
-Run a development extension build:
+Start a development build:
 
 ```bash
 pnpm dev
 ```
 
-Load the generated extension from `.output/chrome-mv3` in Chrome's extension page.
+Run the unit tests:
 
-Install Playwright's Chromium build once, then run the production-extension
-browser tests:
+```bash
+pnpm test:unit
+```
+
+Type-check and build:
+
+```bash
+pnpm compile
+pnpm build
+```
+
+## Browser verification
+
+Install Playwright's Chromium build once:
 
 ```bash
 pnpm exec playwright install chromium
+```
+
+Build and run the deterministic production-extension browser suite:
+
+```bash
 pnpm test:e2e
 ```
 
@@ -58,29 +180,29 @@ Run the separate live GitHub smoke test:
 pnpm test:e2e:live
 ```
 
-## Behavior
+The browser suite loads the unpacked production extension from
+`.output/chrome-mv3`. It verifies content-script injection, language
+replacement, route exclusions, slash-containing branches, API fallback,
+relative links and images, GitHub SPA navigation, and stale-request
+cancellation.
 
-The content script runs on GitHub repository Code roots. It detects README-like
-files in the repository root, compares their locale suffixes with the extension
-UI and browser languages, and fetches GitHub's rendered HTML for the best
-matching README when replacement is useful.
+## Project structure
 
-Repository roots and branch roots are supported. Tree subdirectories, Issues,
-Pull Requests, Blob pages, and other repository routes are ignored. Branch
-names containing `/` are resolved against GitHub rather than guessed from URL
-segments.
+```text
+entrypoints/
+  content.ts          GitHub page lifecycle and navigation handling
+  popup/              Extension popup
+src/
+  languages.ts        Browser language collection
+  readmeCandidates.ts README discovery and locale ranking
+  githubPage.ts       GitHub route and rendered HTML parsing
+  githubRepository.ts Repository root and branch resolution
+  renderedReadme.ts   Rendered README fetching
+  readmeUrls.ts       Link and media normalization
+  applyLocalizedReadme.ts
+                      Replacement orchestration
+e2e/                  Production-extension browser tests
+```
 
-The selected Blob page is preferred so GitHub can preserve repository-aware
-links and media paths. If the rendered Contents API is needed as a fallback,
-relative links, images, sources, `srcset`, and video posters are normalized
-before insertion. GitHub SPA navigation cancels stale work before starting a
-new page run.
-
-If GitHub's API or page markup is unavailable, the extension exits quietly and leaves the page unchanged.
-
-The deterministic E2E suite builds and loads `.output/chrome-mv3` into
-Playwright Chromium. It verifies actual content-script injection, decoded
-images, resolved links, route exclusions, slash-containing branches, API
-fallback, SPA navigation, and stale-response cancellation. The live smoke test
-uses `ant-design/ant-design` to detect changes in GitHub's current DOM and API
-behavior.
+Core matching and routing behavior lives in pure TypeScript modules under
+`src/`; the content script stays small and fails quietly when GitHub changes.
