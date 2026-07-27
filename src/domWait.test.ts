@@ -39,4 +39,17 @@ describe('waitForElement', () => {
       waitForElement<HTMLElement>('article.markdown-body', { timeoutMs: 10 }),
     ).resolves.toBeNull();
   });
+
+  it('returns null and stops waiting when aborted', async () => {
+    document.body.innerHTML = '<main></main>';
+    const controller = new AbortController();
+    const promise = waitForElement<HTMLElement>('article.markdown-body', {
+      timeoutMs: 1000,
+      signal: controller.signal,
+    });
+
+    controller.abort();
+
+    await expect(promise).resolves.toBeNull();
+  });
 });

@@ -1,8 +1,10 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it } from 'vitest';
 import { fetchRenderedReadmeHtml } from './renderedReadme';
 
 describe('fetchRenderedReadmeHtml', () => {
-  it('fetches rendered README HTML from the GitHub contents API first', async () => {
+  it('fetches rendered README HTML from the GitHub blob page first', async () => {
     const calls: Array<{ input: string; accept: string | null }> = [];
     const fetcher = async (input: string | URL | Request, init?: RequestInit) => {
       calls.push({
@@ -27,13 +29,13 @@ describe('fetchRenderedReadmeHtml', () => {
     expect(html).toBe('<h1>中文 README</h1>');
     expect(calls).toEqual([
       {
-        input: 'https://api.github.com/repos/example/repo/contents/README_zh.md',
-        accept: 'application/vnd.github.html+json',
+        input: 'https://github.com/example/repo/blob/main/README_zh.md',
+        accept: null,
       },
     ]);
   });
 
-  it('falls back to the GitHub blob page when the contents API cannot render HTML', async () => {
+  it('falls back to the contents API when the GitHub blob page cannot render HTML', async () => {
     const calls: string[] = [];
     const fetcher = async (input: string | URL | Request) => {
       calls.push(String(input));
@@ -57,8 +59,8 @@ describe('fetchRenderedReadmeHtml', () => {
 
     expect(html).toBe('<p>fallback</p>');
     expect(calls).toEqual([
-      'https://api.github.com/repos/example/repo/contents/README_zh.md',
       'https://github.com/example/repo/blob/main/README_zh.md',
+      'https://api.github.com/repos/example/repo/contents/README_zh.md',
     ]);
   });
 });

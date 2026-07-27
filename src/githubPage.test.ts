@@ -1,30 +1,57 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractRenderedReadme,
-  parseGitHubRepositoryLocation,
+  parseGitHubRepositoryRoute,
 } from './githubPage';
 
-describe('parseGitHubRepositoryLocation', () => {
+describe('parseGitHubRepositoryRoute', () => {
   it('parses a repository root URL', () => {
-    expect(parseGitHubRepositoryLocation('https://github.com/wxt-dev/wxt')).toEqual({
+    expect(parseGitHubRepositoryRoute('https://github.com/wxt-dev/wxt')).toEqual({
+      kind: 'root',
       owner: 'wxt-dev',
       repo: 'wxt',
-      ref: null,
     });
   });
 
-  it('parses a repository tree URL with a branch ref', () => {
+  it('keeps a repository tree tail unresolved', () => {
     expect(
-      parseGitHubRepositoryLocation('https://github.com/wxt-dev/wxt/tree/release/next'),
+      parseGitHubRepositoryRoute(
+        'https://github.com/wxt-dev/wxt/tree/release/next',
+      ),
     ).toEqual({
+      kind: 'tree',
       owner: 'wxt-dev',
       repo: 'wxt',
-      ref: 'release/next',
+      tailSegments: ['release', 'next'],
     });
   });
 
   it('ignores non-repository GitHub URLs', () => {
-    expect(parseGitHubRepositoryLocation('https://github.com/settings/profile')).toBeNull();
+    expect(
+      parseGitHubRepositoryRoute('https://github.com/settings/profile'),
+    ).toBeNull();
+  });
+
+  it.each([
+    'https://github.com/example/repo/issues/123',
+    'https://github.com/example/repo/pull/456',
+    'https://github.com/example/repo/blob/main/README.md',
+    'https://github.com/example/repo/actions',
+  ])('rejects non-Code repository routes: %s', (href) => {
+    expect(parseGitHubRepositoryRoute(href)).toBeNull();
+  });
+
+  it('decodes an encoded slash in a tree ref', () => {
+    expect(
+      parseGitHubRepositoryRoute(
+        'https://github.com/example/repo/tree/release%2Fnext',
+      ),
+    ).toEqual({
+      kind: 'tree',
+      owner: 'example',
+      repo: 'repo',
+      tailSegments: ['release', 'next'],
+    });
   });
 });
 

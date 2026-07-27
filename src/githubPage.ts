@@ -1,8 +1,19 @@
-export interface GitHubRepositoryLocation {
+export interface GitHubRepositoryRootRoute {
+  kind: 'root';
   owner: string;
   repo: string;
-  ref: string | null;
 }
+
+export interface GitHubRepositoryTreeRoute {
+  kind: 'tree';
+  owner: string;
+  repo: string;
+  tailSegments: string[];
+}
+
+export type GitHubRepositoryRoute =
+  | GitHubRepositoryRootRoute
+  | GitHubRepositoryTreeRoute;
 
 const NON_REPOSITORY_OWNERS = new Set([
   'about',
@@ -28,10 +39,16 @@ const NON_REPOSITORY_OWNERS = new Set([
   'trending',
 ]);
 
-export function parseGitHubRepositoryLocation(
+export function parseGitHubRepositoryRoute(
   href: string,
-): GitHubRepositoryLocation | null {
-  const url = new URL(href);
+): GitHubRepositoryRoute | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+
   if (url.hostname !== 'github.com') return null;
 
   const parts = url.pathname.split('/').filter(Boolean);
@@ -40,11 +57,22 @@ export function parseGitHubRepositoryLocation(
     return null;
   }
 
-  return {
-    owner,
-    repo,
-    ref: view === 'tree' && rest.length > 0 ? rest.join('/') : null,
-  };
+  if (!view && parts.length === 2) {
+    return { kind: 'root', owner, repo };
+  }
+
+  if (view !== 'tree' || rest.length === 0) return null;
+
+  const tailSegments = rest.flatMap((part) => {
+    try {
+      return decodeURIComponent(part).split('/').filter(Boolean);
+    } catch {
+      return [];
+    }
+  });
+  if (tailSegments.length === 0) return null;
+
+  return { kind: 'tree', owner, repo, tailSegments };
 }
 
 export function extractRenderedReadme(html: string): string | null {
