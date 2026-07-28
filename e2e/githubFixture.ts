@@ -1,16 +1,26 @@
 import type { BrowserContext, Route } from '@playwright/test';
 
-interface FixtureOptions {
+export interface FixtureOptions {
   owner?: string;
   repo?: string;
   ref?: string;
   localizedName?: string;
   localizedPath?: string;
+  currentReadmeName?: string;
+  currentReadmeHtml?: string;
   blobStatus?: number;
   blobDelayMs?: number;
+  blobFailure?: boolean;
   blobHtml?: string;
+  apiRenderedStatus?: number;
+  apiRenderedDelayMs?: number;
+  apiRenderedFailure?: boolean;
   apiRenderedHtml?: string;
+  rootStatus?: number;
+  rootDelayMs?: number;
+  rootFailure?: boolean;
   rootFiles?: unknown[];
+  rootPayload?: unknown;
 }
 
 export interface GitHubFixture {
@@ -18,6 +28,9 @@ export interface GitHubFixture {
   githubRequests: string[];
   repositoryUrl: string;
   issueUrl: string;
+  pullUrl: string;
+  blobUrl: string;
+  actionsUrl: string;
   install(context: BrowserContext): Promise<void>;
 }
 
@@ -33,14 +46,27 @@ export function createGitHubFixture({
   ref = 'main',
   localizedName = 'README.zh-CN.md',
   localizedPath = localizedName,
+  currentReadmeName = 'README.md',
+  currentReadmeHtml = '<h1 id="default-title">English Fixture README</h1>',
   blobStatus = 200,
   blobDelayMs = 0,
+  blobFailure = false,
   blobHtml,
+  apiRenderedStatus = 200,
+  apiRenderedDelayMs = 0,
+  apiRenderedFailure = false,
   apiRenderedHtml,
+  rootStatus = 200,
+  rootDelayMs = 0,
+  rootFailure = false,
   rootFiles,
+  rootPayload,
 }: FixtureOptions = {}): GitHubFixture {
   const repositoryUrl = `https://github.com/${owner}/${repo}`;
   const issueUrl = `${repositoryUrl}/issues/123`;
+  const pullUrl = `${repositoryUrl}/pull/456`;
+  const blobUrl = `${repositoryUrl}/blob/${ref}/README.md`;
+  const actionsUrl = `${repositoryUrl}/actions`;
   const localizedApiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${localizedPath}`;
   const localizedHtmlUrl = `${repositoryUrl}/blob/${ref}/${localizedPath}`;
   const files =
@@ -55,6 +81,10 @@ export function createGitHubFixture({
       ),
       githubFile(owner, repo, localizedName, localizedPath, localizedHtmlUrl),
     ];
+  const repositoryHtml = repositoryPage({
+    readmeName: currentReadmeName,
+    readmeHtml: currentReadmeHtml,
+  });
   const defaultBlobHtml =
     blobHtml ??
     [
@@ -81,21 +111,44 @@ export function createGitHubFixture({
     githubRequests,
     repositoryUrl,
     issueUrl,
+    pullUrl,
+    blobUrl,
+    actionsUrl,
     async install(context) {
       await context.route('https://api.github.com/**', async (route) => {
         const url = new URL(route.request().url());
+        if (!url.pathname.startsWith(`/repos/${owner}/${repo}/`)) {
+          await route.fallback();
+          return;
+        }
         apiRequests.push(url.toString());
 
         if (
           url.pathname === `/repos/${owner}/${repo}/contents` &&
           (!url.searchParams.has('ref') || url.searchParams.get('ref') === ref)
         ) {
-          await json(route, files);
+          if (rootDelayMs > 0) {
+            await new Promise((resolve) => setTimeout(resolve, rootDelayMs));
+          }
+          if (rootFailure) {
+            await route.abort('failed');
+            return;
+          }
+          await json(route, rootPayload ?? files, rootStatus);
           return;
         }
 
         if (url.toString().split('?')[0] === localizedApiUrl) {
-          await html(route, fallbackHtml);
+          if (apiRenderedDelayMs > 0) {
+            await new Promise((resolve) =>
+              setTimeout(resolve, apiRenderedDelayMs),
+            );
+          }
+          if (apiRenderedFailure) {
+            await route.abort('failed');
+            return;
+          }
+          await html(route, fallbackHtml, apiRenderedStatus);
           return;
         }
 
@@ -104,15 +157,19 @@ export function createGitHubFixture({
 
       await context.route('https://github.com/**', async (route) => {
         const url = new URL(route.request().url());
+        if (!url.pathname.startsWith(`/${owner}/${repo}`)) {
+          await route.fallback();
+          return;
+        }
         githubRequests.push(url.toString());
 
         if (url.pathname === `/${owner}/${repo}`) {
-          await html(route, repositoryPage());
+          await html(route, repositoryHtml);
           return;
         }
 
         if (url.pathname.startsWith(`/${owner}/${repo}/tree/`)) {
-          await html(route, repositoryPage());
+          await html(route, repositoryHtml);
           return;
         }
 
@@ -121,15 +178,43 @@ export function createGitHubFixture({
           return;
         }
 
+        if (url.pathname === `/${owner}/${repo}/pull/456`) {
+          await html(
+            route,
+            nonReadmePage('pull-content', 'Pull request body must stay intact'),
+          );
+          return;
+        }
+
+        if (url.pathname === `/${owner}/${repo}/actions`) {
+          await html(
+            route,
+            nonReadmePage('actions-content', 'Actions page must stay intact'),
+          );
+          return;
+        }
+
         if (url.toString().split('?')[0] === localizedHtmlUrl) {
           if (blobDelayMs > 0) {
             await new Promise((resolve) => setTimeout(resolve, blobDelayMs));
+          }
+          if (blobFailure) {
+            await route.abort('failed');
+            return;
           }
           await route.fulfill({
             status: blobStatus,
             contentType: 'text/html',
             body: blobStatus === 200 ? defaultBlobHtml : '',
           });
+          return;
+        }
+
+        if (url.pathname === `/${owner}/${repo}/blob/${ref}/README.md`) {
+          await html(
+            route,
+            nonReadmePage('blob-content', 'Blob page must stay intact'),
+          );
           return;
         }
 
@@ -160,13 +245,21 @@ export function createGitHubFixture({
   };
 }
 
-export function repositoryPage(): string {
+interface RepositoryPageOptions {
+  readmeName?: string;
+  readmeHtml?: string;
+}
+
+export function repositoryPage({
+  readmeName = 'README.md',
+  readmeHtml = '<h1 id="default-title">English Fixture README</h1>',
+}: RepositoryPageOptions = {}): string {
   return [
     '<!doctype html><html><body>',
     '<main id="repo-content">',
     '<section id="readme-container">',
-    '<span data-testid="readme-file-name">README.md</span>',
-    '<article class="markdown-body"><h1>English Fixture README</h1></article>',
+    `<span data-testid="readme-file-name">${readmeName}</span>`,
+    `<article class="markdown-body">${readmeHtml}</article>`,
     '</section>',
     '</main>',
     '</body></html>',
@@ -174,10 +267,14 @@ export function repositoryPage(): string {
 }
 
 export function issuePage(): string {
+  return nonReadmePage('issue-content', 'Issue body must stay intact');
+}
+
+export function nonReadmePage(id: string, text: string): string {
   return [
     '<!doctype html><html><body>',
-    '<main id="issue-content">',
-    '<article class="markdown-body"><h1>Issue body must stay intact</h1></article>',
+    `<main id="${id}">`,
+    `<article class="markdown-body"><h1>${text}</h1></article>`,
     '</main>',
     '</body></html>',
   ].join('');
@@ -199,13 +296,17 @@ function githubFile(
   };
 }
 
-async function html(route: Route, body: string): Promise<void> {
-  await route.fulfill({ status: 200, contentType: 'text/html', body });
+async function html(route: Route, body: string, status = 200): Promise<void> {
+  await route.fulfill({
+    status,
+    contentType: 'text/html; charset=utf-8',
+    body,
+  });
 }
 
-async function json(route: Route, body: unknown): Promise<void> {
+async function json(route: Route, body: unknown, status = 200): Promise<void> {
   await route.fulfill({
-    status: 200,
+    status,
     contentType: 'application/json',
     body: JSON.stringify(body),
   });

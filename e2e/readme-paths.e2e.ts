@@ -230,3 +230,86 @@ test('aborts a late README response after SPA navigation', async ({
   );
   await expect(page.locator('#issue-content')).not.toContainText('太迟了');
 });
+
+test('never applies repository A after rapid SPA navigation to repository B', async ({
+  context,
+  page,
+}) => {
+  const fixtureA = createGitHubFixture({
+    owner: 'fixture-owner-a',
+    repo: 'fixture-repo-a',
+    blobDelayMs: 1500,
+    blobHtml:
+      '<article class="markdown-body"><h1 id="repository-a-title">仓库 A 的延迟响应</h1></article>',
+  });
+  const fixtureB = createGitHubFixture({
+    owner: 'fixture-owner-b',
+    repo: 'fixture-repo-b',
+    blobHtml:
+      '<article class="markdown-body"><h1 id="repository-b-title">仓库 B 的 README</h1></article>',
+  });
+  await fixtureA.install(context);
+  await fixtureB.install(context);
+
+  await page.goto(fixtureA.repositoryUrl);
+  await expect
+    .poll(() =>
+      fixtureA.githubRequests.some((url) =>
+        url.endsWith('/blob/main/README.zh-CN.md'),
+      ),
+    )
+    .toBe(true);
+
+  await page.evaluate(
+    ({ url, body }) => {
+      history.pushState({}, '', url);
+      document.body.innerHTML = body;
+    },
+    { url: fixtureB.repositoryUrl, body: repositoryPage() },
+  );
+
+  await expect(page.locator('#repository-b-title')).toHaveText(
+    '仓库 B 的 README',
+  );
+  await page.waitForTimeout(2000);
+  await expect(page.locator('#repository-b-title')).toHaveText(
+    '仓库 B 的 README',
+  );
+  await expect(page.locator('article.markdown-body')).not.toContainText(
+    '仓库 A 的延迟响应',
+  );
+  expect(fixtureB.apiRequests.length).toBeGreaterThan(0);
+});
+
+test('is idempotent when the same location event is repeated', async ({
+  context,
+  page,
+}) => {
+  const fixture = createGitHubFixture();
+  await fixture.install(context);
+
+  await page.goto(fixture.repositoryUrl);
+  await expect(page.locator('#localized-title')).toHaveText(
+    '中文 Fixture README',
+  );
+  const articleHtml = await page.locator('article.markdown-body').innerHTML();
+  const apiRequestCount = fixture.apiRequests.length;
+  const githubRequestCount = fixture.githubRequests.length;
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('wxt:locationchange'));
+    window.dispatchEvent(new Event('wxt:locationchange'));
+    window.dispatchEvent(new Event('wxt:locationchange'));
+  });
+  await page.waitForTimeout(750);
+
+  await expect(page.locator('article.markdown-body')).toHaveAttribute(
+    'data-readme-i18n-applied',
+    /README\.zh-CN\.md$/,
+  );
+  expect(await page.locator('article.markdown-body').innerHTML()).toBe(
+    articleHtml,
+  );
+  expect(fixture.apiRequests).toHaveLength(apiRequestCount);
+  expect(fixture.githubRequests).toHaveLength(githubRequestCount);
+});

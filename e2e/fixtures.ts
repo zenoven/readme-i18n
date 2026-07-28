@@ -4,16 +4,18 @@ import path from 'node:path';
 const extensionPath = path.resolve('.output/chrome-mv3');
 
 export const test = base.extend<{
+  browserLocale: string;
   context: BrowserContext;
   extensionId: string;
 }>({
-  context: async ({}, use, testInfo) => {
+  browserLocale: ['zh-CN', { option: true }],
+  context: async ({ browserLocale }, use, testInfo) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       headless: testInfo.project.use.headless ?? true,
-      locale: 'zh-CN',
+      locale: browserLocale,
       args: [
-        '--lang=zh-CN',
+        `--lang=${browserLocale}`,
         `--disable-extensions-except=${extensionPath}`,
         `--load-extension=${extensionPath}`,
       ],

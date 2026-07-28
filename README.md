@@ -182,9 +182,36 @@ pnpm test:e2e:live
 
 The browser suite loads the unpacked production extension from
 `.output/chrome-mv3`. It verifies content-script injection, language
-replacement, route exclusions, slash-containing branches, API fallback,
-relative links and images, GitHub SPA navigation, and stale-request
-cancellation.
+replacement and fallback, route exclusions, simple and slash-containing
+branches, URL normalization and safety, quiet API failure, GitHub SPA
+navigation, cross-repository races, and repeated-event idempotence.
+
+The deterministic suite uses intercepted GitHub and API responses while
+keeping the browser on the real `github.com` origins. This makes every known
+regression reproducible without depending on public repository state.
+
+The separate live suite currently verifies four public repositories:
+
+| Repository | Browser locale | Expected README |
+| --- | --- | --- |
+| `ant-design/ant-design` | `zh-CN` | `README-zh_CN.md` |
+| `vuejs/composition-api` | `zh-CN` | `README.zh-CN.md` |
+| `jaywcjlove/awesome-mac` | `zh-CN` | `README-zh.md` |
+| `521xueweihan/HelloGitHub` | `en-US` | `README_en.md` |
+
+Each live case first checks the default README without the extension, then
+loads the production build and records the selected file, unique localized
+text, a repository-relative link, browser version, extension ID, failed
+requests, and a screenshot. Public repository changes and GitHub rate limits
+can make this suite fail independently of deterministic tests; contract
+failures are reported rather than skipped.
+
+To rerun one live repository after building, filter by its table name:
+
+```bash
+pnpm build
+pnpm exec playwright test e2e/live-github.e2e.ts --grep "awesome-mac"
+```
 
 ## Project structure
 

@@ -207,27 +207,52 @@ Use `https://github.com/ant-design/ant-design` as the initial public canary beca
 
 ## Deterministic Real-Browser Acceptance Matrix
 
-| Scenario | Browser-level assertion |
-|---|---|
-| Repository root, exact locale | Localized README heading and unique body text appear |
-| Base-language fallback | The correct base-language README appears |
-| No matching locale | Original README DOM remains unchanged |
-| Relative anchor | Clicking opens the selected ref and README-relative file |
-| Relative image | Browser requests the expected raw repository URL and image has nonzero dimensions |
-| `../` link | Normalized target stays in the correct repository/ref |
-| Fragment link | Fragment remains local and scroll target exists |
-| External HTTPS link | URL is unchanged |
-| Unsafe URL scheme | Attribute is removed or neutralized |
-| Simple branch root | Correct ref's localized README is shown |
-| Slash-containing branch | Longest valid ref is selected |
-| Tree subdirectory | No replacement occurs |
-| Issue/PR/Blob page | Article and heading remain unchanged; no README render fetch occurs |
-| API `403`/rate limit | Page stays unchanged and no visible error is injected |
-| Blob render failure | API fallback is normalized and applied |
-| SPA repository → Issue | In-flight work is cancelled; Issue content remains intact |
-| SPA Issue → repository | New repository README is processed |
-| Rapid repository A → B | Late response from A cannot modify B |
-| Repeated location event | Replacement is idempotent |
+All rows below are exercised against the built MV3 extension. Test names are
+kept in this table so changes to the suite can be reviewed against the original
+acceptance scope.
+
+| Scenario | Browser-level assertion | Playwright coverage |
+|---|---|---|
+| Repository root, exact locale | Localized README heading and unique body text appear | `loads the built production extension and preserves Blob-rewritten paths` |
+| Base-language fallback | The correct base-language README appears | `falls back from an exact browser locale to a base-language README` |
+| No matching locale | Original README DOM remains unchanged | `leaves the original README unchanged when no locale matches` |
+| Relative anchor | Clicking opens the selected ref and README-relative file | `loads the built production extension and preserves Blob-rewritten paths` |
+| Relative image | Browser requests the expected raw repository URL and image has nonzero dimensions | `loads the built production extension and preserves Blob-rewritten paths` |
+| `../` link | Normalized target stays in the correct repository/ref | `normalizes fallback links and media without preserving unsafe URLs` |
+| Fragment link | Fragment remains local and scroll target exists | `normalizes fallback links and media without preserving unsafe URLs` |
+| External HTTPS link | URL is unchanged | `normalizes fallback links and media without preserving unsafe URLs` |
+| Unsafe URL scheme | Attribute is removed or neutralized | `normalizes fallback links and media without preserving unsafe URLs` |
+| Simple branch root | Correct ref's localized README is shown | `replaces the README at a simple branch root` |
+| Slash-containing branch | Longest valid ref is selected | `resolves slash refs but refuses tree subdirectories` |
+| Tree subdirectory | No replacement occurs | `resolves slash refs but refuses tree subdirectories` |
+| Issue/PR/Blob page | Article and heading remain unchanged; no README render fetch occurs | `does not touch a … page or call the repository API` for Issue, PR, Blob, and Actions |
+| API `403`/rate limit | Page stays unchanged and no visible error is injected | `leaves GitHub unchanged after a repository API …` for `403`, `429`, `5xx`, network failure, and malformed payload |
+| Blob render failure | API fallback is normalized and applied | `normalizes relative paths when the Blob page falls back to the API` |
+| SPA repository → Issue | In-flight work is cancelled; Issue content remains intact | `aborts a late README response after SPA navigation` |
+| SPA Issue → repository | New repository README is processed | `reacts to SPA navigation and leaves non-target pages intact` |
+| Rapid repository A → B | Late response from A cannot modify B | `never applies repository A after rapid SPA navigation to repository B` |
+| Repeated location event | Replacement is idempotent | `is idempotent when the same location event is repeated` |
+
+## Live GitHub Matrix
+
+Live smoke tests are intentionally separate from deterministic E2E. They run
+with one worker and fail when an expected upstream README contract changes;
+they do not silently skip or weaken assertions.
+
+| Repository | Locale | Expected file | Contract represented |
+|---|---|---|---|
+| `ant-design/ant-design` | `zh-CN` | `README-zh_CN.md` | underscore region suffix, relative changelog, decoded image |
+| `vuejs/composition-api` | `zh-CN` | `README.zh-CN.md` | dotted exact locale |
+| `jaywcjlove/awesome-mac` | `zh-CN` | `README-zh.md` | base-language fallback and `master` branch |
+| `521xueweihan/HelloGitHub` | `en-US` | `README_en.md` | English selection from a Chinese default README |
+
+Every live case records the baseline README, selected file URL, unique
+localized text, resolved repository-relative link, locale, extension ID,
+Chromium version, contract response failures, ambient GitHub request failures,
+and a screenshot. The selected file, localized content, link, and decoded-image
+assertions remain the pass/fail gate. Blob or API failures remain visible in
+the evidence, while a successful documented fallback is allowed to pass;
+unrelated GitHub UI requests are recorded separately.
 
 ## Playwright Evidence Requirements
 
